@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HashTagger - AI智能标签生成器</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container { max-width: 900px; margin: 0 auto; }
+        .header { text-align: center; color: white; margin-bottom: 30px; }
+        .header h1 { font-size: 2.5rem; margin-bottom: 10px; text-shadow: 2px 2px 4px rgba(0,0,0,0.2); }
+        .header p { font-size: 1.1rem; opacity: 0.9; }
+        .card {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            margin-bottom: 20px;
+        }
+        .mode-switch { display: flex; justify-content: center; gap: 10px; margin-bottom: 30px; }
+        .mode-btn {
+            padding: 12px 30px;
+            border: 2px solid #667eea;
+            border-radius: 25px;
+            background: white;
+            color: #667eea;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+        .mode-btn:hover { background: #f0f0ff; }
+        .mode-btn.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-color: transparent;
+        }
+        .mode-section { display: none; }
+        .mode-section.active { display: block; }
+        .input-group { margin-bottom: 20px; }
+        .input-group label {
+            display: block;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 8px;
+            font-size: 1rem;
+        }
+        textarea, input[type="text"] {
+            width: 100%;
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            font-size: 1rem;
+            transition: border-color 0.3s;
+        }
+        textarea { height: 120px; resize: vertical; }
+        textarea:focus, input[type="text"]:focus { outline: none; border-color: #667eea; }
+        .platform-selector { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+        .platform-btn {
+            padding: 10px 20px;
+            border: 2px solid #e0e0e0;
+            border-radius: 25px;
+            background: white;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.3s;
+        }
+        .platform-btn:hover { border-color: #667eea; color: #667eea; }
+        .platform-btn.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-color: transparent;
+        }
+        .style-selector { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+        .style-btn {
+            padding: 8px 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 20px;
+            background: white;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: all 0.3s;
+        }
+        .style-btn:hover { border-color: #667eea; color: #667eea; }
+        .style-btn.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-color: transparent;
+        }
+        .generate-btn {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+        .generate-btn:hover { transform: translateY(-2px); box-shadow: 0 10px 30px rgba(102, 126, 234, 0.4); }
+        .generate-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+        .result-section { display: none; }
+        .result-section.show { display: block; }
+        .post-preview { background: #f8f9fa; border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+        .post-title { font-size: 1.2rem; font-weight: 700; color: #333; margin-bottom: 10px; }
+        .post-content { font-size: 1rem; color: #555; line-height: 1.6; margin-bottom: 15px; white-space: pre-wrap; }
+        .hashtags-container { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+        .hashtag {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        .hashtag:hover { transform: scale(1.05); }
+        .copy-btn {
+            padding: 10px 20px;
+            background: #f5f5f5;
+            border: 2px solid #e0e0e0;
+            border-radius: 12px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-right: 10px;
+            margin-bottom: 10px;
+        }
+        .copy-btn:hover { background: #e8e8e8; }
+        .loading { display: none; text-align: center; padding: 20px; }
+        .loading.show { display: block; }
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 10px;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .stats {
+            display: flex;
+            justify-content: space-around;
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid #e0e0e0;
+        }
+        .stat-item { text-align: center; }
+        .stat-value { font-size: 1.5rem; font-weight: 700; color: #667eea; }
+        .stat-label { font-size: 0.8rem; color: #666; }
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #333;
+            color: white;
+            padding: 12px 24px;
+            border-radius: 8px;
+            opacity: 0;
+            transition: opacity 0.3s;
+            z-index: 1000;
+        }
+        .toast.show { opacity: 1; }
+        .feature-badge {
+            display: inline-block;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            margin-left: 8px;
+        }
+        @media (max-width: 600px) {
+            .header h1 { font-size: 1.8rem; }
+            .card { padding: 20px; }
+            .mode-btn { padding: 10px 20px; font-size: 0.9rem; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔥 HashTagger</h1>
+            <p>AI驱动的智能内容创作工具</p>
+        </div>
+        
+        <div class="card">
+            <div class="mode-switch">
+                <button class="mode-btn active" data-mode="content-to-tags">📝 内容→标签</button>
+                <button class="mode-btn" data-mode="keywords-to-post">✨ 关键词→帖子 <span class="feature-badge">NEW</span></button>
+            </div>
+            
+            <div class="mode-section active" id="contentToTagsMode">
+                <div class="input-group">
+                    <label>📝 输入您的帖子内容</label>
+                    <textarea id="contentInput" placeholder="例如：今天做了一道红烧肉，色泽红亮，入口即化，家人都说好吃！"></textarea>
+                </div>
+                <div class="input-group">
+                    <label>📱 选择目标平台</label>
+                    <div class="platform-selector" id="platformSelector1">
+                        <button class="platform-btn active" data-platform="xiaohongshu">小红书</button>
+                        <button class="platform-btn" data-platform="douyin">抖音</button>
+                        <button class="platform-btn" data-platform="instagram">Instagram</button>
+                        <button class="platform-btn" data-platform="tiktok">TikTok</button>
+                        <button class="platform-btn" data-platform="twitter">Twitter/X</button>
+                        <button class="platform-btn" data-platform="linkedin">LinkedIn</button>
+                    </div>
+                </div>
+                <button class="generate-btn" id="generateTagsBtn">🚀 生成标签</button>
+            </div>
+            
+            <div class="mode-section" id="keywordsToPostMode">
+                <div class="input-group">
+                    <label>💡 输入关键词</label>
+                    <input type="text" id="keywordsInput" placeholder="例如：红烧肉、周末探店、健身打卡...">
+                </div>
+                <div class="input-group">
+                    <label>📱 选择目标平台</label>
+                    <div class="platform-selector" id="platformSelector2">
+                        <button class="platform-btn active" data-platform="xiaohongshu">小红书</button>
+                        <button class="platform-btn" data-platform="douyin">抖音</button>
+                        <button class="platform-btn" data-platform="instagram">Instagram</button>
+                        <button class="platform-btn" data-platform="tiktok">TikTok</button>
+                        <button class="platform-btn" data-platform="twitter">Twitter/X</button>
+                        <button class="platform-btn" data-platform="linkedin">LinkedIn</button>
+                    </div>
+                </div>
+                <div class="input-group">
+                    <label>🎨 选择内容风格</label>
+                    <div class="style-selector" id="styleSelector">
+                        <button class="style-btn active" data-style="种草">种草</button>
+                        <button class="style-btn" data-style="教程">教程</button>
+                        <button class="style-btn" data-style="分享">分享</button>
+                        <button class="style-btn" data-style="测评">测评</button>
+                        <button class="style-btn" data-style="故事">故事</button>
+                    </div>
+                </div>
+                <button class="generate-btn" id="generatePostBtn">✨ 生成完整帖子</button>
+            </div>
+            
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                <p>AI正在创作中...</p>
+            </div>
+        </div>
+        
+        <div class="card result-section" id="resultSection">
+            <div id="tagsResult">
+                <div class="input-group">
+                    <label>🏷️ 推荐标签 <span id="tagCount"></span></label>
+                    <div class="hashtags-container" id="hashtagsContainer"></div>
+                </div>
+                <button class="copy-btn" id="copyTagsBtn">📋 复制标签</button>
+            </div>
+            
+            <div id="postResult" style="display: none;">
+                <div class="input-group">
+                    <label>📌 帖子预览</label>
+                    <div class="post-preview">
+                        <div class="post-title" id="postTitle"></div>
+                        <div class="post-content" id="postContent"></div>
+                        <div class="hashtags-container" id="postHashtags"></div>
+                    </div>
+                </div>
+                <button class="copy-btn" id="copyTitleBtn">📋 复制标题</button>
+                <button class="copy-btn" id="copyContentBtn">📋 复制正文</button>
+                <button class="copy-btn" id="copyPostBtn">📋 复制完整帖子</button>
+            </div>
+            
+            <div class="stats">
+                <div class="stat-item">
+                    <div class="stat-value" id="totalTags">0</div>
+                    <div class="stat-label">标签数量</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="platformName">-</div>
+                    <div class="stat-label">目标平台</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="charCount">0</div>
+                    <div class="stat-label">内容字数</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="toast" id="toast">已复制到剪贴板！</div>
+    
+    <script>
+        const platformNames = {
+            'xiaohongshu': '小红书',
+            'douyin': '抖音',
+            'instagram': 'Instagram',
+            'tiktok': 'TikTok',
+            'twitter': 'Twitter/X',
+            'linkedin': 'LinkedIn'
+        };
+        
+        let currentMode = 'content-to-tags';
+        let selectedPlatform1 = 'xiaohongshu';
+        let selectedPlatform2 = 'xiaohongshu';
+        let selectedStyle = '种草';
+        
+        document.querySelectorAll('.mode-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+                currentMode = this.dataset.mode;
+                document.querySelectorAll('.mode-section').forEach(s => s.classList.remove('active'));
+                document.getElementById(currentMode === 'content-to-tags' ? 'contentToTagsMode' : 'keywordsToPostMode').classList.add('active');
+                document.getElementById('resultSection').classList.remove('show');
+            });
+        });
+        
+        document.querySelectorAll('#platformSelector1 .platform-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                document.querySelectorAll('#platformSelector1 .platform-btn').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+                selectedPlatform1 = this.dataset.platform;
+            });
+        });
+        
+        document.querySelectorAll('#platformSelector2 .platform-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                document.querySelectorAll('#platformSelector2 .platform-btn').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+                selectedPlatform2 = this.dataset.platform;
+            });
+        });
+        
+        document.querySelectorAll('.style-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                document.querySelectorAll('.style-btn').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+                selectedStyle = this.dataset.style;
+            });
+        });
+        
+        document.getElementById('generateTagsBtn').addEventListener('click', async function() {
+            const content = document.getElementById('contentInput').value.trim();
+            if (!content) { showToast('请输入帖子内容！'); return; }
+            await generateContent('tags', { content: content, platform: selectedPlatform1 });
+        });
+        
+        document.getElementById('generatePostBtn').addEventListener('click', async function() {
+            const keywords = document.getElementById('keywordsInput').value.trim();
+            if (!keywords) { showToast('请输入关键词！'); return; }
+            await generateContent('post', { keywords: keywords, platform: selectedPlatform2, style: selectedStyle });
+        });
+        
+        async function generateContent(type, data) {
+            const btn = type === 'tags' ? document.getElementById('generateTagsBtn') : document.getElementById('generatePostBtn');
+            btn.disabled = true;
+            document.getElementById('loading').classList.add('show');
+            document.getElementById('resultSection').classList.remove('show');
+            
+            try {
+                const endpoint = type === 'tags' ? '/api/generate-tags' : '/api/generate-post';
+                const response = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await response.json();
+                
+                if (result.success) {
+                    if (type === 'tags') {
+                        displayTags(result.hashtags, data.platform, data.content);
+                    } else {
+                        displayPost(result, data.platform);
+                    }
+                } else {
+                    showToast('生成失败: ' + (result.error || '未知错误'));
+                }
+            } catch (error) {
+                showToast('请求失败，请检查服务器是否启动');
+                console.error('Error:', error);
+            }
+            
+            btn.disabled = false;
+            document.getElementById('loading').classList.remove('show');
+        }
+        
+        function displayTags(hashtags, platform, content) {
+            document.getElementById('tagsResult').style.display = 'block';
+            document.getElementById('postResult').style.display = 'none';
+            const container = document.getElementById('hashtagsContainer');
+            container.innerHTML = '';
+            hashtags.forEach(tag => {
+                const tagElement = document.createElement('span');
+                tagElement.className = 'hashtag';
+                tagElement.textContent = tag;
+                tagElement.addEventListener('click', () => { copyToClipboard(tag); showToast('已复制: ' + tag); });
+                container.appendChild(tagElement);
+            });
+            document.getElementById('tagCount').textContent = '(' + hashtags.length + '个)';
+            document.getElementById('totalTags').textContent = hashtags.length;
+            document.getElementById('platformName').textContent = platformNames[platform];
+            document.getElementById('charCount').textContent = content.length;
+            document.getElementById('resultSection').classList.add('show');
+        }
+        
+        function displayPost(post, platform) {
+            document.getElementById('tagsResult').style.display = 'none';
+            document.getElementById('postResult').style.display = 'block';
+            document.getElementById('postTitle').textContent = post.title;
+            document.getElementById('postContent').textContent = post.content;
+            const hashtagsContainer = document.getElementById('postHashtags');
+            hashtagsContainer.innerHTML = '';
+            post.hashtags.forEach(tag => {
+                const tagElement = document.createElement('span');
+                tagElement.className = 'hashtag';
+                tagElement.textContent = tag;
+                hashtagsContainer.appendChild(tagElement);
+            });
+            document.getElementById('totalTags').textContent = post.hashtags.length;
+            document.getElementById('platformName').textContent = platformNames[platform];
+            document.getElementById('charCount').textContent = post.content.length;
+            document.getElementById('resultSection').classList.add('show');
+        }
+        
+        document.getElementById('copyTagsBtn').addEventListener('click', () => {
+            const tags = Array.from(document.querySelectorAll('#hashtagsContainer .hashtag')).map(el => el.textContent).join(' ');
+            copyToClipboard(tags);
+            showToast('已复制所有标签！');
+        });
+        
+        document.getElementById('copyTitleBtn').addEventListener('click', () => {
+            copyToClipboard(document.getElementById('postTitle').textContent);
+            showToast('已复制标题！');
+        });
+        
+        document.getElementById('copyContentBtn').addEventListener('click', () => {
+            copyToClipboard(document.getElementById('postContent').textContent);
+            showToast('已复制正文！');
+        });
+        
+        document.getElementById('copyPostBtn').addEventListener('click', () => {
+            const title = document.getElementById('postTitle').textContent;
+            const content = document.getElementById('postContent').textContent;
+            const hashtags = Array.from(document.querySelectorAll('#postHashtags .hashtag')).map(el => el.textContent).join(' ');
+            copyToClipboard(title + '\n\n' + content + '\n\n' + hashtags);
+            showToast('已复制完整帖子！');
+        });
+        
+        function copyToClipboard(text) {
+            navigator.clipboard.writeText(text).catch(() => {
+                const textarea = document.createElement('textarea');
+                textarea.value = text;
+                document.body.appendChild(textarea);
+                textarea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textarea);
+            });
+        }
+        
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 2000);
+        }
+    </script>
+</body>
+</html>
